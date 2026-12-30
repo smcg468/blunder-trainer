@@ -1,11 +1,16 @@
 package io.github.smcg468.blundertrainer.engine;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.bhlangonijr.chesslib.Board;
 import com.github.bhlangonijr.chesslib.move.Move;
 import io.github.smcg468.blundertrainer.engine.model.Evaluation;
+import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -73,6 +78,57 @@ class StockfishEngineTest {
         assertEquals(Optional.of("a1a8"), mateInOne.bestMove());
         assertEquals(OptionalInt.of(0), checkmated.sideToMoveMateInMoves());
         assertEquals(Optional.empty(), checkmated.bestMove());
+    }
+
+    @Test
+    void reportsNegativeMateWhenTheSideToMoveIsBeingMated() throws Exception {
+        String blackIsMatedInTwo = "7k/8/5K2/8/8/8/8/Q7 b - - 0 1";
+
+        Evaluation evaluation = engine.evaluate(blackIsMatedInTwo, THINKING_TIME_MILLIS);
+
+        assertEquals(OptionalInt.of(-2), evaluation.sideToMoveMateInMoves());
+        assertEquals(OptionalInt.empty(), evaluation.sideToMoveCentipawns());
+        assertTrue(legalMoves(blackIsMatedInTwo).contains(evaluation.bestMove().orElseThrow()));
+    }
+
+    @Test
+    void reportsZeroCentipawnsAndNoBestMoveInStalemate() throws Exception {
+        String blackIsStalemated = "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1";
+
+        Evaluation evaluation = engine.evaluate(blackIsStalemated, THINKING_TIME_MILLIS);
+
+        assertEquals(OptionalInt.of(0), evaluation.sideToMoveCentipawns());
+        assertEquals(OptionalInt.empty(), evaluation.sideToMoveMateInMoves());
+        assertEquals(Optional.empty(), evaluation.bestMove());
+    }
+
+    @Test
+    void failsAndKillsStockfishWhenItFreezes() throws Exception {
+        ProcessHandle stockfish = runningStockfish();
+        try {
+            freeze(stockfish);
+
+            assertTimeoutPreemptively(Duration.ofSeconds(8), () ->
+                    assertThrows(IOException.class, () ->
+                            engine.evaluate(WHITE_MATES_ON_THE_BACK_RANK, THINKING_TIME_MILLIS)));
+
+            assertFalse(stockfish.isAlive());
+        } finally {
+            stockfish.destroyForcibly();
+        }
+    }
+
+    private static ProcessHandle runningStockfish() {
+        List<ProcessHandle> running = ProcessHandle.current().children()
+                .filter(child -> child.info().command().orElse("").endsWith("stockfish"))
+                .toList();
+        assertEquals(1, running.size());
+        return running.getFirst();
+    }
+
+    private static void freeze(ProcessHandle process) throws Exception {
+        int exitCode = new ProcessBuilder("kill", "-STOP", String.valueOf(process.pid())).start().waitFor();
+        assertEquals(0, exitCode);
     }
 
     private static List<String> legalMoves(String fen) {
