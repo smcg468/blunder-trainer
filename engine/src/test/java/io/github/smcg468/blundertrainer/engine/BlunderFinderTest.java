@@ -19,11 +19,11 @@ class BlunderFinderTest {
     private final BlunderFinder finder = new BlunderFinder();
 
     @Test
-    void reportsAMoveThatDropsWinChanceByJustOverThirtyPoints() {
+    void reportsAMoveThatDropsWinChanceByJustOverTwentyPoints() {
         Position move = new Position(1, Side.WHITE, "before", "a2a3", "after");
         Map<String, Evaluation> evaluationsByFen = Map.of(
                 "before", centipawns(300, "e2e4"),
-                "after", centipawns(60, "e7e5"));
+                "after", centipawns(-50, "e7e5"));
 
         List<Blunder> blunders = finder.findBlunders(List.of(move), evaluationsByFen, Side.WHITE);
 
@@ -31,15 +31,15 @@ class BlunderFinderTest {
         assertEquals(move, blunders.getFirst().position());
         assertEquals("e2e4", blunders.getFirst().bestMove());
         assertEquals(75.11, blunders.getFirst().playerWinChanceBefore(), TOLERANCE);
-        assertEquals(44.50, blunders.getFirst().playerWinChanceAfter(), TOLERANCE);
+        assertEquals(54.59, blunders.getFirst().playerWinChanceAfter(), TOLERANCE);
     }
 
     @Test
-    void ignoresAMoveThatDropsWinChanceByJustUnderThirtyPoints() {
+    void ignoresAMoveThatDropsWinChanceByJustUnderTwentyPoints() {
         Position move = new Position(1, Side.WHITE, "before", "a2a3", "after");
         Map<String, Evaluation> evaluationsByFen = Map.of(
                 "before", centipawns(300, "e2e4"),
-                "after", centipawns(40, "e7e5"));
+                "after", centipawns(-60, "e7e5"));
 
         assertEquals(List.of(), finder.findBlunders(List.of(move), evaluationsByFen, Side.WHITE));
     }

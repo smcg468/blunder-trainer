@@ -11,7 +11,7 @@ import java.util.Map;
 
 public class BlunderFinder {
 
-    private static final double BLUNDER_WIN_CHANCE_DROP = 30;
+    private static final double BLUNDER_WIN_CHANCE_DROP = 20;
 
     private final WinChanceCalculator winChanceCalculator = new WinChanceCalculator();
 
