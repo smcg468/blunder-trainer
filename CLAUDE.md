@@ -11,6 +11,7 @@ Phase 1: a command-line program in `engine` that reads a PGN, scores positions w
 
 ## Conventions
 - No comments in code, by preference. Use clear names, and explain unusual decisions in the commit message
+- Method and variable names must make sense without opening the code: say what a method does and what it acts on or returns, and spell out abbreviations. `formatBlunder` not `describe`, `findPlayerSide` not `playerSide`, `toStandardNotation` not `toSan`
 - Package names are lowercase
 - Put hidden assumptions in names and types, such as units and whose side a score is for: `timeoutMillis`, `playerWinChance`
 - Simple data records go in `model`; classes that do work go in `engine`
