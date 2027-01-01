@@ -30,7 +30,7 @@ public class BlunderFinder {
 
             boolean playedBestMove = position.movePlayed().equals(bestMove);
             if (!playedBestMove && winChanceBefore - winChanceAfter >= BLUNDER_WIN_CHANCE_DROP) {
-                blunders.add(new Blunder(position, bestMove, winChanceBefore, winChanceAfter));
+                blunders.add(new Blunder(position, bestMove, winChanceBefore, winChanceAfter, List.of()));
             }
         }
         return blunders;

@@ -5,9 +5,14 @@ import io.github.smcg468.blundertrainer.engine.model.Evaluation;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.SequencedMap;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -15,6 +20,7 @@ public class StockfishEngine implements AutoCloseable {
 
     private static final String STOCKFISH_PATH = "/opt/homebrew/bin/stockfish";
     private static final int RESPONSE_ALLOWANCE_MILLIS = 5_000;
+    private static final int MAX_RANKED_MOVES = 256;
 
     private final Process process;
     private final BufferedWriter commands;
@@ -38,12 +44,38 @@ public class StockfishEngine implements AutoCloseable {
     }
 
     public Evaluation evaluate(String fen, int thinkingTimeMillis) throws IOException {
-        CompletableFuture<Void> timeout = killStockfishAfter((long) thinkingTimeMillis + RESPONSE_ALLOWANCE_MILLIS);
-        try {
-            return runSearch(fen, thinkingTimeMillis);
-        } finally {
-            timeout.cancel(false);
+        List<String> searchOutput = runSearch(fen, thinkingTimeMillis);
+
+        OptionalInt centipawns = OptionalInt.empty();
+        OptionalInt mateInMoves = OptionalInt.empty();
+        for (String line : searchOutput) {
+            if (hasExactScore(line)) {
+                centipawns = parseScoreValue("cp", line);
+                mateInMoves = parseScoreValue("mate", line);
+            }
         }
+        return new Evaluation(centipawns, mateInMoves, parseBestMove(searchOutput.getLast()));
+    }
+
+    public SequencedMap<String, Evaluation> evaluateEveryMoveBestFirst(String fen, int thinkingTimeMillis) throws IOException {
+        sendCommand("setoption name MultiPV value " + MAX_RANKED_MOVES);
+        List<String> searchOutput = runSearch(fen, thinkingTimeMillis);
+        sendCommand("setoption name MultiPV value 1");
+
+        SortedMap<Integer, Evaluation> latestEvaluationsByRank = new TreeMap<>();
+        for (String line : searchOutput) {
+            Optional<String> rank = parseWordAfter("multipv", line);
+            if (rank.isPresent() && hasExactScore(line)) {
+                latestEvaluationsByRank.put(Integer.parseInt(rank.get()), new Evaluation(
+                        parseScoreValue("cp", line), parseScoreValue("mate", line), parseWordAfter("pv", line)));
+            }
+        }
+
+        SequencedMap<String, Evaluation> evaluationsByMove = new LinkedHashMap<>();
+        for (Evaluation evaluation : latestEvaluationsByRank.values()) {
+            evaluationsByMove.put(evaluation.bestMove().orElseThrow(), evaluation);
+        }
+        return evaluationsByMove;
     }
 
     @Override
@@ -52,21 +84,20 @@ public class StockfishEngine implements AutoCloseable {
         process.onExit().join();
     }
 
-    private Evaluation runSearch(String fen, int thinkingTimeMillis) throws IOException {
-        sendCommand("position fen " + fen);
-        sendCommand("go movetime " + thinkingTimeMillis);
+    private List<String> runSearch(String fen, int thinkingTimeMillis) throws IOException {
+        CompletableFuture<Void> timeout = killStockfishAfter((long) thinkingTimeMillis + RESPONSE_ALLOWANCE_MILLIS);
+        try {
+            sendCommand("position fen " + fen);
+            sendCommand("go movetime " + thinkingTimeMillis);
 
-        OptionalInt centipawns = OptionalInt.empty();
-        OptionalInt mateInMoves = OptionalInt.empty();
-        String line = readLine();
-        while (!line.startsWith("bestmove ")) {
-            if (hasExactScore(line)) {
-                centipawns = parseScoreValue("cp", line);
-                mateInMoves = parseScoreValue("mate", line);
-            }
-            line = readLine();
+            List<String> searchOutput = new ArrayList<>();
+            do {
+                searchOutput.add(readLine());
+            } while (!searchOutput.getLast().startsWith("bestmove "));
+            return searchOutput;
+        } finally {
+            timeout.cancel(false);
         }
-        return new Evaluation(centipawns, mateInMoves, parseBestMove(line));
     }
 
     private CompletableFuture<Void> killStockfishAfter(long timeoutMillis) {
@@ -84,11 +115,13 @@ public class StockfishEngine implements AutoCloseable {
     }
 
     private static OptionalInt parseScoreValue(String scoreType, String line) {
+        return parseWordAfter(scoreType, line).stream().mapToInt(Integer::parseInt).findFirst();
+    }
+
+    private static Optional<String> parseWordAfter(String label, String line) {
         List<String> words = List.of(line.split(" "));
-        int scoreTypeIndex = words.indexOf(scoreType);
-        return scoreTypeIndex == -1
-                ? OptionalInt.empty()
-                : OptionalInt.of(Integer.parseInt(words.get(scoreTypeIndex + 1)));
+        int labelIndex = words.indexOf(label);
+        return labelIndex == -1 ? Optional.empty() : Optional.of(words.get(labelIndex + 1));
     }
 
     private static Optional<String> parseBestMove(String line) {

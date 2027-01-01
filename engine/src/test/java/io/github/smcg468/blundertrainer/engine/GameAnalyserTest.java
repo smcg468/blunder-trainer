@@ -1,6 +1,7 @@
 package io.github.smcg468.blundertrainer.engine;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -44,6 +45,20 @@ class GameAnalyserTest {
             assertEquals("g8f6", blunder.position().movePlayed());
             assertNotEquals("g8f6", blunder.bestMove());
             assertEquals(0, blunder.playerWinChanceAfter());
+        }
+    }
+
+    @Test
+    @Tag("stockfish")
+    @Timeout(20)
+    void acceptsTheBestMoveButNotTheBlunder() throws Exception {
+        try (StockfishEngine engine = new StockfishEngine()) {
+            Blunder blunder = new GameAnalyser(engine)
+                    .findPlayerBlunders(gameWhereBobAllowsMateInOne(), "Bob").getFirst();
+
+            assertFalse(blunder.acceptableMoves().isEmpty());
+            assertEquals(blunder.bestMove(), blunder.acceptableMoves().getFirst());
+            assertFalse(blunder.acceptableMoves().contains("g8f6"));
         }
     }
 

@@ -33,7 +33,7 @@ Phase 1: a command-line program in `engine` that reads a PGN, scores positions w
 
 ## Gotchas
 - Stockfish scores are from the side to move. Convert to the player's side before comparing two positions
-- A blunder is a drop of 20 or more points in win chance, not a fixed loss of centipawns
+- A blunder is measured in win chance, not a fixed loss of centipawns. The quick search flags drops of 20 or more points, then a longer search of every move removes any within 10 points of the best move
 - Stockfish returns `bestmove (none)` when the game is already over
 - Tag tests that need a real Stockfish with `@Tag("stockfish")`
 - `games/` and `tools/` are gitignored, so tests must not depend on them

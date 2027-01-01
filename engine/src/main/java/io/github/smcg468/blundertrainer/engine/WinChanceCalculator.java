@@ -12,7 +12,7 @@ public class WinChanceCalculator {
         return sideToMove == player ? sideToMoveWinChance : 100 - sideToMoveWinChance;
     }
 
-    private static double sideToMoveWinChance(Evaluation evaluation) {
+    double sideToMoveWinChance(Evaluation evaluation) {
         if (evaluation.sideToMoveMateInMoves().isPresent()) {
             return evaluation.sideToMoveMateInMoves().getAsInt() > 0 ? 100 : 0;
         }

@@ -14,6 +14,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.SequencedMap;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -100,6 +102,27 @@ class StockfishEngineTest {
         assertEquals(OptionalInt.of(0), evaluation.sideToMoveCentipawns());
         assertEquals(OptionalInt.empty(), evaluation.sideToMoveMateInMoves());
         assertEquals(Optional.empty(), evaluation.bestMove());
+    }
+
+    @Test
+    void evaluatesEveryLegalMoveBestFirst() throws Exception {
+        SequencedMap<String, Evaluation> evaluationsByMove =
+                engine.evaluateEveryMoveBestFirst(WHITE_MATES_ON_THE_BACK_RANK, THINKING_TIME_MILLIS);
+
+        assertEquals(Set.copyOf(legalMoves(WHITE_MATES_ON_THE_BACK_RANK)), evaluationsByMove.keySet());
+        assertEquals("a1a8", evaluationsByMove.firstEntry().getKey());
+        assertEquals(OptionalInt.of(1), evaluationsByMove.get("a1a8").sideToMoveMateInMoves());
+        assertTrue(evaluationsByMove.get("a1a7").sideToMoveMateInMoves().orElse(0) != 1);
+    }
+
+    @Test
+    void evaluatesNormallyAfterEvaluatingEveryMove() throws Exception {
+        engine.evaluateEveryMoveBestFirst(WHITE_MATES_ON_THE_BACK_RANK, THINKING_TIME_MILLIS);
+
+        Evaluation evaluation = engine.evaluate(WHITE_MATES_ON_THE_BACK_RANK, THINKING_TIME_MILLIS);
+
+        assertEquals(OptionalInt.of(1), evaluation.sideToMoveMateInMoves());
+        assertEquals(Optional.of("a1a8"), evaluation.bestMove());
     }
 
     @Test

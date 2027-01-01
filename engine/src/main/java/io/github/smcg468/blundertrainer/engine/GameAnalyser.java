@@ -7,13 +7,16 @@ import io.github.smcg468.blundertrainer.engine.model.Evaluation;
 import io.github.smcg468.blundertrainer.engine.model.Position;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.SequencedMap;
 
 public class GameAnalyser {
 
     private static final int THINKING_TIME_MILLIS = 200;
+    private static final int CONFIRMATION_TIME_MILLIS = 1_000;
 
     private final StockfishEngine engine;
 
@@ -24,7 +27,9 @@ public class GameAnalyser {
     public List<Blunder> findPlayerBlunders(Game game, String username) throws IOException {
         Side player = findPlayerSide(game, username);
         List<Position> positions = new GameReader().readGame(game);
-        return new BlunderFinder().findBlunders(positions, evaluateEachPosition(positions), player);
+        List<Blunder> suspectedBlunders =
+                new BlunderFinder().findBlunders(positions, evaluateEachPosition(positions), player);
+        return confirmWithLongerSearch(suspectedBlunders);
     }
 
     static Side findPlayerSide(Game game, String username) {
@@ -37,6 +42,17 @@ public class GameAnalyser {
             return Side.BLACK;
         }
         throw new IllegalArgumentException(username + " did not play in " + white + " v " + black);
+    }
+
+    private List<Blunder> confirmWithLongerSearch(List<Blunder> suspectedBlunders) throws IOException {
+        List<Blunder> confirmedBlunders = new ArrayList<>();
+        for (Blunder suspectedBlunder : suspectedBlunders) {
+            SequencedMap<String, Evaluation> evaluationsByMove = engine.evaluateEveryMoveBestFirst(
+                    suspectedBlunder.position().fenBefore(), CONFIRMATION_TIME_MILLIS);
+            new BlunderConfirmer().confirmBlunder(suspectedBlunder, evaluationsByMove)
+                    .ifPresent(confirmedBlunders::add);
+        }
+        return confirmedBlunders;
     }
 
     private Map<String, Evaluation> evaluateEachPosition(List<Position> positions) throws IOException {
